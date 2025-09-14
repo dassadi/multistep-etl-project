@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "ETL Workshop - Lambda Functions"
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: etlworkshop
+
+  CodeS3Bucket:
+    Type: String
+    Description: "S3 bucket where zipped Lambda code is uploaded"
+
+  CodeS3Prefix:
+    Type: String
+    Description: "S3 prefix/folder where Lambda zips are stored"
+
+  LambdaExecutionRoleArn:
+    Type: String
+    Description: "ARN of the Lambda execution role from infra stack"
+
+Resources:
+  IngestLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-ingest"
+      Handler: ingest_handler.ingest
+      Runtime: python3.9
+      Role: !Ref LambdaExecutionRoleArn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Sub "${CodeS3Prefix}/ingest_handler.zip"
+      Timeout: 30
+      MemorySize: 128
+
+  TransformLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-transform"
+      Handler: transform_stub.transform
+      Runtime: python3.9
+      Role: !Ref LambdaExecutionRoleArn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Sub "${CodeS3Prefix}/transform_stub.zip"
+      Timeout: 30
+      MemorySize: 128
+
+  LoadLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-load"
+      Handler: load_stub.load
+      Runtime: python3.9
+      Role: !Ref LambdaExecutionRoleArn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Sub "${CodeS3Prefix}/load_stub.zip"
+      Timeout: 30
+      MemorySize: 128
+
+  NotifierLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-notifier"
+      Handler: notifier.notify
+      Runtime: python3.9
+      Role: !Ref LambdaExecutionRoleArn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Sub "${CodeS3Prefix}/notifier.zip"
+      Timeout: 30
+      MemorySize: 128
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !ImportValue etlworkshop-NotificationTopicArn
+
+Outputs:
+  IngestLambdaArn:
+    Value: !GetAtt IngestLambda.Arn
+    Export:
+      Name: !Sub "${ProjectName}-IngestLambdaArn"
+
+  TransformLambdaArn:
+    Value: !GetAtt TransformLambda.Arn
+    Export:
+      Name: !Sub "${ProjectName}-TransformLambdaArn"
+
+  LoadLambdaArn:
+    Value: !GetAtt LoadLambda.Arn
+    Export:
+      Name: !Sub "${ProjectName}-LoadLambdaArn"
+
+  NotifierLambdaArn:
+    Value: !GetAtt NotifierLambda.Arn
+    Export:
+      Name: !Sub "${ProjectName}-NotifierLambdaArn"

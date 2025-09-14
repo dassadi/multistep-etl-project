@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "ETL Workshop - Step Functions"
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: etlworkshop
+  StepFunctionsExecutionRoleArn:
+    Type: String
+  IngestLambdaArn:
+    Type: String
+  TransformLambdaArn:
+    Type: String
+  LoadLambdaArn:
+    Type: String
+  NotifierLambdaArn:
+    Type: String
+
+Resources:
+  IngestionOrchestrator:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub "${ProjectName}-ingestion"
+      RoleArn: !Ref StepFunctionsExecutionRoleArn
+      DefinitionString: !Sub |
+        {
+          "Comment": "Ingestion Orchestrator",
+          "StartAt": "ValidateInput",
+          "States": {
+            "ValidateInput": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${IngestLambdaArn}",
+                "Payload.$": "$"
+              },
+              "Next": "ProcessSources"
+            },
+            "ProcessSources": {
+              "Type": "Map",
+              "ItemsPath": "$.sources",
+              "Iterator": {
+                "StartAt": "CallTransform",
+                "States": {
+                  "CallTransform": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::lambda:invoke",
+                    "Parameters": {
+                      "FunctionName": "${TransformLambdaArn}",
+                      "Payload.$": "$"
+                    },
+                    "End": true
+                  }
+                }
+              },
+              "Next": "LoadStep"
+            },
+            "LoadStep": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${LoadLambdaArn}",
+                "Payload.$": "$"
+              },
+              "Next": "SucceedState"
+            },
+            "SucceedState": {
+              "Type": "Succeed"
+            }
+          }
+        }
+
+  MonitoringOrchestrator:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub "${ProjectName}-monitoring"
+      RoleArn: !Ref StepFunctionsExecutionRoleArn
+      DefinitionString: !Sub |
+        {
+          "Comment": "Monitoring Orchestrator",
+          "StartAt": "Notify",
+          "States": {
+            "Notify": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${NotifierLambdaArn}",
+                "Payload.$": "$"
+              },
+              "End": true
+            }
+          }
+        }
+
+Outputs:
+  IngestionSFNArn:
+    Value: !Ref IngestionOrchestrator
+  MonitoringSFNArn:
+    Value: !Ref MonitoringOrchestrator

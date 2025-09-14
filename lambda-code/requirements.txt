@@ -1,0 +1,2 @@
+# Add Python dependencies for Lambdas
+boto3

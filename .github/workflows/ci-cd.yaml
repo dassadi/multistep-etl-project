@@ -1,0 +1,24 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: 
+      - main
+      - master
+      - dev
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.9"
+      - name: Install AWS CLI
+        run: pip install awscli
+      - name: Build Lambda Packages
+        run: bash deployment/build.sh
+      - name: Deploy Stacks
+        run: bash deployment/deploy.sh
